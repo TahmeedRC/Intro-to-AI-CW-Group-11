@@ -74,3 +74,39 @@ def run_eda(filepath="data/online_shoppers_intention.csv", output_dir="figures")
     summary = df[continuous_cols].describe().T[["mean", "std", "min", "50%", "max"]]
     summary["skewness"] = df[continuous_cols].skew()
     print(summary.round(3), "\n")
+
+    # 6. Summary of categorical feature cardinalities
+    print("=" * 60)
+    print("5. CATEGORICAL FEATURE CARDINALITIES")
+    print("=" * 60)
+    for col in categorical_cols:
+        print(f"{col}: {df[col].nunique()} unique values -> {df[col].unique()[:10]}")
+    print()
+
+    # Set clean layout for figures
+    sns.set_theme(style="whitegrid", font_scale=1.05)
+
+    # FIGURE 1: Target Class Imbalance 
+    plt.figure(figsize=(6, 4.5))
+    ax = sns.countplot(
+        data=df,
+        x=target_col,
+        hue=target_col,
+        palette=["#4C72B0", "#DD8452"],
+        legend=False
+    )
+    plt.title("Target Class Distribution (Online Shopper Revenue)", fontsize=12, fontweight="bold")
+    plt.xlabel("Purchase Completed (Revenue)", fontsize=11)
+    plt.ylabel("Number of Sessions", fontsize=11)
+    for p in ax.patches:
+        count = int(p.get_height())
+        pct = 100 * count / len(df)
+        ax.annotate(
+            f"{count:,}\n({pct:.1f}%)",
+            (p.get_x() + p.get_width() / 2.0, count),
+            ha="center", va="bottom", fontsize=10, fontweight="bold"
+        )
+    plt.ylim(0, max(class_counts) * 1.15)
+    plt.tight_layout()
+    plt.savefig(os.path.join(output_dir, "eda_class_distribution.png"), dpi=300)
+    plt.close()
