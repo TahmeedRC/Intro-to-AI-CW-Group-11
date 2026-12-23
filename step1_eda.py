@@ -110,3 +110,74 @@ def run_eda(filepath="data/online_shoppers_intention.csv", output_dir="figures")
     plt.tight_layout()
     plt.savefig(os.path.join(output_dir, "eda_class_distribution.png"), dpi=300)
     plt.close()
+    
+    # FIGURE 2: Continuous Features by Purchase Outcome
+    key_features = ["PageValues", "ExitRates", "BounceRates", "ProductRelated_Duration"]
+    fig, axes = plt.subplots(2, 2, figsize=(11, 8))
+    for idx, col in enumerate(key_features):
+        row, col_idx = divmod(idx, 2)
+        sns.boxplot(
+            data=df,
+            x=target_col,
+            y=col,
+            hue=target_col,
+            palette=["#4C72B0", "#DD8452"],
+            legend=False,
+            ax=axes[row, col_idx],
+            showfliers=False  # Hide outliers so interquartile differences are clear
+        )
+        axes[row, col_idx].set_title(f"{col} by Revenue (Outliers Hidden)", fontsize=11, fontweight="bold")
+        axes[row, col_idx].set_xlabel("Purchase Completed (Revenue)")
+        axes[row, col_idx].set_ylabel(col)
+    plt.tight_layout()
+    plt.savefig(os.path.join(output_dir, "eda_continuous_boxplots.png"), dpi=300)
+    plt.close()
+
+    # FIGURE 3: Purchases by Month and Visitor Type
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+    month_order = ["Feb", "Mar", "May", "June", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    existing_months = [m for m in month_order if m in df["Month"].unique()]
+
+    sns.countplot(data=df, x="Month", hue=target_col, order=existing_months, palette=["#4C72B0", "#DD8452"], ax=axes[0])
+    axes[0].set_title("Sessions & Purchases by Month", fontsize=11, fontweight="bold")
+    axes[0].set_xlabel("Month")
+    axes[0].set_ylabel("Number of Sessions")
+    axes[0].tick_params(axis="x", rotation=45)
+
+    sns.countplot(data=df, x="VisitorType", hue=target_col, palette=["#4C72B0", "#DD8452"], ax=axes[1])
+    axes[1].set_title("Sessions & Purchases by Visitor Type", fontsize=11, fontweight="bold")
+    axes[1].set_xlabel("Visitor Type")
+    axes[1].set_ylabel("Number of Sessions")
+
+    plt.tight_layout()
+    plt.savefig(os.path.join(output_dir, "eda_categorical_distributions.png"), dpi=300)
+    plt.close()
+
+    # FIGURE 4: Correlation Heatmap of Features
+    plt.figure(figsize=(10, 8))
+    corr_df = df[continuous_cols].copy()
+    corr_df["Revenue_Num"] = df[target_col].astype(int)
+    corr_matrix = corr_df.corr()
+
+    mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
+    sns.heatmap(
+        corr_matrix,
+        mask=mask,
+        annot=True,
+        fmt=".2f",
+        cmap="coolwarm",
+        vmin=-1,
+        vmax=1,
+        linewidths=0.5
+    )
+    plt.title("Correlation Heatmap of Continuous Features & Revenue", fontsize=12, fontweight="bold")
+    plt.tight_layout()
+    plt.savefig(os.path.join(output_dir, "eda_correlation_heatmap.png"), dpi=300)
+    plt.close()
+
+    print(f"EDA complete. Four figures saved to '{output_dir}' file.")
+
+if __name__ == "__main__":
+    run_eda()
+
+
