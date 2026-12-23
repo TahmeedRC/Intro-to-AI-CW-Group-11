@@ -1,23 +1,11 @@
-"""
-
-IN3062: Introduction to Artificial Intelligence - Coursework (Group 11)
-
-"""
-
 import os
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-
-def run_eda(filepath="data/online_shoppers_intention.csv", output_dir="figures"):
-    """
-    
-    Loads the Online Shoppers Purchasing Intention dataset, prints summary statistics, peforms data quality checks, and saves EDA plots
-
-    """
-    
+# Loads the Online Shoppers Purchasing Intention dataset, prints summary statistics, peforms data quality checks, and saves EDA plots
+def run_eda(filepath="data/online_shoppers_intention.csv", output_dir="figures"): 
     os.makedirs(output_dir, exist_ok=True)
 
     # 1. Load dataset
