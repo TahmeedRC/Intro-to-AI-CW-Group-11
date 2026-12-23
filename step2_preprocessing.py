@@ -47,3 +47,46 @@ def encode_features(df):
     feature_names = list(X_encoded.columns)
 
     return X_encoded, y, feature_names
+    
+def prepare_data(filepath="data/online_shoppers_intention.csv", random_state=RANDOM_STATE):
+    df = load_and_clean_data(filepath)
+    X_encoded, y, feature_names = encode_features(df)
+
+    # Split 70% train and 30% temp 
+    X_train_raw, X_temp_raw, y_train, y_temp = train_test_split(
+        X_encoded,
+        y,
+        test_size=0.30,
+        stratify=y,
+        random_state=random_state,
+    )
+
+    # Split the remaining 30% into 15% validation and 15% test
+    X_val_raw, X_test_raw, y_val, y_test = train_test_split(
+        X_temp_raw,
+        y_temp,
+        test_size=0.50,
+        stratify=y_temp,
+        random_state=random_state,
+    )
+
+    # Fit StandardScaler only on training features, so validation/test statistics don't leak into training
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train_raw)
+    X_val_scaled = scaler.transform(X_val_raw)
+    X_test_scaled = scaler.transform(X_test_raw)
+
+    # Return scaled and unscaled versions 
+    return {
+        "X_train": X_train_scaled,
+        "X_val": X_val_scaled,
+        "X_test": X_test_scaled,
+        "X_train_raw": X_train_raw.values,
+        "X_val_raw": X_val_raw.values,
+        "X_test_raw": X_test_raw.values,
+        "y_train": y_train,
+        "y_val": y_val,
+        "y_test": y_test,
+        "feature_names": feature_names,
+        "scaler": scaler,
+    }
