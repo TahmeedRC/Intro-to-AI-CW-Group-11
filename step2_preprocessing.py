@@ -14,42 +14,6 @@ from sklearn.metrics import (
 # Same seed across all scripts so everyone gets identical splits
 RANDOM_STATE = 42
 
-def evaluate_model(model_name, y_true, y_pred, y_prob=None, print_report=True):
-    # Shared helper so all group members evaluate models with the same metrics
-    metrics = {
-        "Model": model_name,
-        "Accuracy": accuracy_score(y_true, y_pred),
-        "Precision": precision_score(y_true, y_pred, zero_division=0),
-        "Recall": recall_score(y_true, y_pred, zero_division=0),
-        "F1": f1_score(y_true, y_pred, zero_division=0),
-        "ROC_AUC": roc_auc_score(y_true, y_prob) if y_prob is not None else np.nan,
-    }
-
-    if print_report:
-        cm = confusion_matrix(y_true, y_pred)
-        print(f"\n--- {model_name} Evaluation ---")
-        print(
-            f"Accuracy: {metrics['Accuracy']:.4f} | "
-            f"Precision: {metrics['Precision']:.4f} | "
-            f"Recall: {metrics['Recall']:.4f} | "
-            f"F1: {metrics['F1']:.4f} | "
-            f"ROC-AUC: {metrics['ROC_AUC']:.4f}"
-        )
-        print(f"Confusion Matrix:\n{cm}")
-
-    return metrics
-
-# Only runs when executing this file directly
-if __name__ == "__main__":
-    data = prepare_data()
-    print("\n" + "=" * 60)
-    print("PREPROCESSING SUMMARY")
-    print("=" * 60)
-    print(f"Total encoded features: {len(data['feature_names'])}")
-    print(f"Train shape: {data['X_train'].shape} | Positive class: {data['y_train'].mean():.2%}")
-    print(f"Val shape:   {data['X_val'].shape} | Positive class: {data['y_val'].mean():.2%}")
-    print(f"Test shape:  {data['X_test'].shape} | Positive class: {data['y_test'].mean():.2%}")
-
 def load_and_clean_data(filepath="data/online_shoppers_intention.csv"):
     df = pd.read_csv(filepath)
     initial_rows = len(df)
@@ -126,3 +90,42 @@ def prepare_data(filepath="data/online_shoppers_intention.csv", random_state=RAN
         "feature_names": feature_names,
         "scaler": scaler,
     }
+
+def evaluate_model(model_name, y_true, y_pred, y_prob=None, print_report=True):
+    # Shared helper so all group members evaluate models with the same metrics
+    metrics = {
+        "Model": model_name,
+        "Accuracy": accuracy_score(y_true, y_pred),
+        "Precision": precision_score(y_true, y_pred, zero_division=0),
+        "Recall": recall_score(y_true, y_pred, zero_division=0),
+        "F1": f1_score(y_true, y_pred, zero_division=0),
+        "ROC_AUC": roc_auc_score(y_true, y_prob) if y_prob is not None else np.nan,
+    }
+
+    if print_report:
+        cm = confusion_matrix(y_true, y_pred)
+        print(f"\n--- {model_name} Evaluation ---")
+        print(
+            f"Accuracy: {metrics['Accuracy']:.4f} | "
+            f"Precision: {metrics['Precision']:.4f} | "
+            f"Recall: {metrics['Recall']:.4f} | "
+            f"F1: {metrics['F1']:.4f} | "
+            f"ROC-AUC: {metrics['ROC_AUC']:.4f}"
+        )
+        print(f"Confusion Matrix:\n{cm}")
+
+    return metrics
+
+# Only runs when executing this file directly
+if __name__ == "__main__":
+    data = prepare_data()
+    print("\n" + "=" * 60)
+    print("PREPROCESSING SUMMARY")
+    print("=" * 60)
+    print(f"Total encoded features: {len(data['feature_names'])}")
+    print(f"Train shape: {data['X_train'].shape} | Positive class: {data['y_train'].mean():.2%}")
+    print(f"Val shape:   {data['X_val'].shape} | Positive class: {data['y_val'].mean():.2%}")
+    print(f"Test shape:  {data['X_test'].shape} | Positive class: {data['y_test'].mean():.2%}")
+
+
+
