@@ -1,3 +1,12 @@
+'''IN3062 - Introduction to AI | Group 11
+
+Contributors: Dhruv Singh, Tahmeed Chowdhury
+
+This file tests how reliable our machine learning models are
+when using different training data, random seeds and noisy inputs.
+It compares their performance and saves the results for our report.
+'''
+
 import os
 import numpy as np
 import pandas as pd
