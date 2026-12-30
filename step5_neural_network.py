@@ -2,6 +2,8 @@ import tensorflow as tf
 from tensorflow import keras
 from tensorflow.keras import layers
 
+import numpy as np
+from sklearn.utils.class_weight import compute_class_weight
 from step2_preprocessing import prepare_data, evaluate_model, RANDOM_STATE
 
 
@@ -29,7 +31,8 @@ def train_neural_network(
     random_state=RANDOM_STATE,
     data=None
 ):
-    """Train and evaluate the initial neural network."""
+    """Train and evaluate the initial neural network with early stopping
+    and balanced class weights."""
 
     # Set the random seed for reproducibility
     tf.keras.utils.set_random_seed(random_state)
@@ -42,6 +45,19 @@ def train_neural_network(
     X_val = data["X_val"]
     y_train = data["y_train"]
     y_val = data["y_val"]
+
+    # Calculate balanced class weights using only the training labels
+    classes = np.unique(y_train)
+
+    weights = compute_class_weight(
+        class_weight="balanced",
+        classes=classes,
+        y=y_train
+    )
+
+    class_weights = dict(zip(classes, weights))
+
+    print("Class weights: ", class_weights)
 
     # Build the model using the number of encoded features
     model = build_mlp(X_train.shape[1])
@@ -66,6 +82,7 @@ def train_neural_network(
         batch_size=32,
         verbose=1,
         callbacks=[early_stopping],
+        class_weight=class_weights
     )
 
     # Generate validation predictions
@@ -74,7 +91,7 @@ def train_neural_network(
 
     # Evaluate using the group's shared evaluation function
     results = evaluate_model(
-        "MLP (Early Stopping)",
+        "MLP (Early Stopping + Class Weighting)",
         y_val,
         y_pred,
         y_prob
