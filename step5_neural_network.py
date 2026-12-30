@@ -48,14 +48,24 @@ def train_neural_network(
 
     model.summary()
 
-    # Train the neural network
+    # Stop training when validation loss stops improving
+    early_stopping = keras.callbacks.EarlyStopping(
+        monitor="val_loss",
+        min_delta=0.001,
+        patience=5,
+        restore_best_weights=True,
+        verbose=1
+)
+
+    # Train the neural network with early stopping
     history = model.fit(
         X_train,
         y_train,
         validation_data=(X_val, y_val),
         epochs=20,
         batch_size=32,
-        verbose=1
+        verbose=1,
+        callbacks=[early_stopping],
     )
 
     # Generate validation predictions
@@ -64,7 +74,7 @@ def train_neural_network(
 
     # Evaluate using the group's shared evaluation function
     results = evaluate_model(
-        "MLP (Initial)",
+        "MLP (Early Stopping)",
         y_val,
         y_pred,
         y_prob
