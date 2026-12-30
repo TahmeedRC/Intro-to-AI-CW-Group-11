@@ -8,12 +8,18 @@ from step2_preprocessing import prepare_data, evaluate_model, RANDOM_STATE
 
 
 def build_mlp(input_dim):
-    """Build and compile a multilayer perceptron for binary classification."""
+    """Build and compile a multilayer perceptron
+    with dropout regularisation."""
 
     model = keras.Sequential([
         keras.Input(shape=(input_dim,)),
+
         layers.Dense(64, activation="relu"),
+        layers.Dropout(0.2),
+
         layers.Dense(32, activation="relu"),
+        layers.Dropout(0.2),
+
         layers.Dense(1, activation="sigmoid")
     ])
 
@@ -91,7 +97,7 @@ def train_neural_network(
 
     # Evaluate using the group's shared evaluation function
     results = evaluate_model(
-        "MLP (Early Stopping + Class Weighting)",
+        "MLP (Early Stopping + Class Weighting + Dropout)",
         y_val,
         y_pred,
         y_prob
