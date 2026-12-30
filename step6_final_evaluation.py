@@ -1,11 +1,3 @@
-"""IN3062 Group 11 - Classical machine learning models.
-
-Checks whether our selected classical classifiers remain reliable when:
-1. The train/validation split is changed (different random seeds).
-2. We train with slightly less data.
-3. Small amounts of noise are added to validation browsing features.
-"""
-
 import os
 import numpy as np
 import pandas as pd
