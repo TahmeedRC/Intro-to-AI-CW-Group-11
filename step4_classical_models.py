@@ -1,3 +1,12 @@
+''' IN3062 - Introduction to AI | Group 11
+    
+Contributors: Dhruv Singh, Neil Sakpal
+    
+This file trains and compares Decision Tree and Random Forest models
+to predict whether an online shopper will make a purchase. It tests different 
+model settings and identifies the best-performing model.
+'''
+
 import pandas as pd
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
