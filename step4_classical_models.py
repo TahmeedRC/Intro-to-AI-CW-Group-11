@@ -1,9 +1,3 @@
-"""IN3062 Group 11 - Classical machine learning models.
-
-Train and compare a Decision Tree and a Random Forest for predicting purchases.
-All comparisons use the validation set.
-"""
-
 import pandas as pd
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
