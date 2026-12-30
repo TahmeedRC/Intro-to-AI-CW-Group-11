@@ -1,0 +1,5 @@
+,F1,F1,Precision,Precision,Recall,Recall
+,mean,std,mean,std,mean,std
+Model,,,,,,
+Decision Tree (depth 5),0.6325,0.0156,0.6879,0.0197,0.5862,0.0297
+Random Forest (balanced),0.6624,0.0154,0.5497,0.0157,0.8333,0.0172
