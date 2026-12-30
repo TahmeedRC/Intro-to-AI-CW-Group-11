@@ -5,6 +5,8 @@ from tensorflow import keras
 from tensorflow.keras import layers
 from sklearn.utils.class_weight import compute_class_weight
 
+from sklearn.linear_model import Perceptron
+
 from step2_preprocessing import prepare_data, evaluate_model, RANDOM_STATE
 
 
@@ -199,6 +201,141 @@ def train_neural_network(
         "best_model": best_model
     }
 
+def train_perceptron(
+        filepath="data/online_shoppers_intention.csv",
+        random_state=RANDOM_STATE,
+        data=None
+):
+    """Train and compare multiple Perceptron configurations."""
+
+    # Load the group's preprocessed dataset
+    if data is None:
+        data = prepare_data(filepath, random_state)
+
+    X_train = data["X_train"]    
+    X_val = data["X_val"]
+    y_train = data["y_train"]
+    y_val = data["y_val"]
+
+    # Initial configuration is based on the first lecture
+    # Subsequent configurations investigate class balancing,
+    # maximum training iterations and L2 regularisation
+
+    models_to_try = {
+        "Perceptron (Initial)": Perceptron(
+            max_iter=40,
+            tol=0.001,
+            eta0=1,
+            random_state=random_state
+        ),
+
+        "Perceptron (Balanced)": Perceptron(
+            max_iter=40,
+            tol=0.001,
+            eta0=1,
+            class_weight="balanced",
+            random_state=random_state
+        ),
+
+        "Perceptron (More Iterations)": Perceptron(
+            max_iter=1000,
+            tol=0.001,
+            eta0=1,
+            class_weight="balanced",
+            random_state=random_state
+        ),
+
+        "Perceptron (L2)": Perceptron(
+            max_iter=40,
+            tol=0.001,
+            eta0=1,
+            class_weight="balanced",
+            penalty="l2",
+            alpha=0.0001,
+            random_state=random_state
+        ),
+
+        "Perceptron (Stronger L2)": Perceptron(
+            max_iter=40,
+            tol=0.001,
+            eta0=1,
+            class_weight="balanced",
+            penalty="l2",
+            alpha=0.001,
+            random_state=random_state
+        )
+
+    }
+
+    results = []
+    trained_models = {}
+    predictions = {}
+
+    # Train and evaluate each Perceptron configuration
+    for name, model in models_to_try.items():
+
+        print("\n" + "=" * 60)
+        print("Training:", name)
+        print("=" * 60)
+
+        # Train the model
+        model.fit(X_train, y_train)
+
+        # Generate validation predictions
+        y_pred = model.predict(X_val)
+
+        # Use decision scores for ROC-AUC
+        # since Perceptron does not support predict_proba()
+        y_scores = model.decision_function(X_val)
+
+        # Evaluate using the group's shared evaluation function
+        scores = evaluate_model(
+            name,
+            y_val,
+            y_pred,
+            y_scores
+        )
+
+        # Record model hyperparameters and training iterations
+        scores["Max Iterations"] = model.max_iter
+        scores["Iterations Completed"] = model.n_iter_
+        scores["Learning Rate"] = model.eta0
+        scores["Class Weighted"] = model.class_weight == "balanced"
+        scores["Penalty"] = str(model.penalty)
+        scores["Alpha"] = model.alpha if model.penalty else None
+
+        results.append(scores)
+        trained_models[name] = model
+        predictions[name] = y_pred
+
+    # Rank configurations by validation F1-score
+    results_df = pd.DataFrame(results).sort_values(
+        by="F1",
+        ascending=False
+    ).reset_index(drop=True)
+
+    best_name = results_df.iloc[0]["Model"]
+    best_model = trained_models[best_name]
+
+    print("\n" + "=" * 60)
+    print("PERCEPTRON HYPERPARAMETER COMPARISON")
+    print("=" * 60)
+
+    print(results_df.to_string(
+        index=False,
+        float_format=lambda x: f"{x:.4f}"
+    ))
+
+    print(f"\nBest Perceptron: {best_name}")
+    print(f"Best F1-score: {results_df.iloc[0]['F1']:.4f}")
+
+    return {
+        "results": results_df,
+        "models": trained_models,
+        "predictions": predictions,
+        "best_model_name": best_name,
+        "best_model": best_model
+    }
 
 if __name__ == "__main__":
-    train_neural_network()
+    train_perceptron()
