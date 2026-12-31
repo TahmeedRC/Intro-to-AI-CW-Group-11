@@ -1,3 +1,12 @@
+''' IN3062 - Introduction to AI | Group 11
+
+Contributors: Mayan Kanji, Neil Sakpal
+
+This file cleans the dataset by removing duplicates, encodes categorical
+features into binary columns, creates test splits with leakage-free scaling,
+and uses a shared evaluation function.
+'''
+
 import pandas as pd
 import numpy as np
 from sklearn.model_selection import train_test_split
