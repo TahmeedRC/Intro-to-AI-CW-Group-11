@@ -8,6 +8,8 @@ model settings and identifies the best-performing model.
 '''
 
 import pandas as pd
+import os
+import matplotlib.pyplot as plt
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 
@@ -90,7 +92,31 @@ def train_classical_models(filepath="data/online_shoppers_intention.csv",
     print("\nTop 10 features in the best model:")
     print(importance_df.head(10).to_string(index=False))
 
-    # Return everything needed for later plots and final holdout testing.
+    # Create a graph comparing the F1-scores of all six models
+    os.makedirs("figures", exist_ok=True)
+
+    plt.figure(figsize=(10, 5))
+
+    plt.barh(results_df["Model"], results_df["F1"], color="maroon")
+
+    plt.xlabel("F1-score")
+    plt.ylabel("Model")
+    plt.title("Validation F1-score Comparison of Classification Models")
+
+    plt.xlim(0, 1)
+    plt.gca().invert_yaxis()
+
+    # Display the F1-score next to each bar
+    for i, score in enumerate(results_df["F1"]):
+        plt.text(score + 0.01, i, f"{score:.4f}", va="center")
+
+    plt.tight_layout()
+    plt.savefig("figures/classical_f1_comparison.png", dpi=300)
+    plt.close()
+
+    print("\nF1-score graph saved to figures/classical_f1_comparison.png")
+
+    # Return the trained models and results for use in later steps.
     return {
         "results": results_df,
         "models": trained_models,
