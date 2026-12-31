@@ -1,3 +1,13 @@
+''' IN3062 - Introduction to AI | Group 11
+
+Contributor: Mayan Kanji
+
+This file loads the dataset,
+performs data quality checks, prints
+summary statistics across all 17 features, and saves four
+graphs to the 'figures' folder.
+'''
+
 import os
 import pandas as pd
 import numpy as np
