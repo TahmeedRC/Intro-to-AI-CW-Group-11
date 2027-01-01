@@ -1,6 +1,11 @@
 import numpy as np
 import pandas as pd
 import tensorflow as tf
+import os
+import matplotlib.pyplot as plt 
+
+from sklearn.metrics import ConfusionMatrixDisplay
+
 from tensorflow import keras
 from tensorflow.keras import layers
 from sklearn.utils.class_weight import compute_class_weight
@@ -337,5 +342,208 @@ def train_perceptron(
         "best_model": best_model
     }
 
+def export_results(mlp_results, perceptron_results, data, 
+                   output_dir="figures"):
+    """Export validation results and generate comparison figures."""
+
+    # Create the output directory if it does not exist
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Save individual hyperparameter comparison tables
+    mlp_results["results"].to_csv(
+        os.path.join(output_dir, "mlp_results.csv"),
+        index=False
+    )
+
+    perceptron_results["results"].to_csv(
+        os.path.join(output_dir, "perceptron_results.csv"),
+        index=False
+    )
+
+    # Compare the best model from each family
+    metric_columns = [
+        "Model", "Accuracy", "Precision",
+        "Recall", "F1", "ROC_AUC"
+    ]
+
+    comparison = pd.concat([
+        mlp_results["results"].iloc[[0]][metric_columns],
+        perceptron_results["results"].iloc[[0]][metric_columns]
+    ], ignore_index=True)
+
+    comparison.to_csv(
+        os.path.join(output_dir, "neural_models_comparison.csv"),
+        index=False
+    )
+
+    print("\n" + "=" * 60)
+    print("BEST MLP VS BEST PERCEPTRON")
+    print("=" * 60)
+
+    print(comparison.to_string(
+        index=False,
+        float_format=lambda x: f"{x:.4f}"
+    ))
+
+    # Figure 1: MLP hyperparameter comparison
+    mlp_table = mlp_results["results"]
+
+    plt.figure(figsize=(10, 6))
+    plt.barh(mlp_table["Model"], mlp_table["F1"],
+             color="steelblue")
+
+    plt.gca().invert_yaxis()
+    plt.xlabel("Validation F1-score")
+    plt.ylabel("Model configuration")
+    plt.title("MLP Hyperparameter Comparison")
+    plt.xlim(0, 1)
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(output_dir, "mlp_hyperparameter_comparison.png"),
+        dpi=300
+    )
+    plt.close()
+
+    # Figure 2: Perceptron hyperparameter comparison
+    perceptron_table = perceptron_results["results"]
+
+    plt.figure(figsize=(10, 5))
+    plt.barh(perceptron_table["Model"],
+             perceptron_table["F1"], color="darkorange")
+
+    plt.gca().invert_yaxis()
+    plt.xlabel("Validation F1-score")
+    plt.ylabel("Model configuration")
+    plt.title("Perceptron Hyperparameter Comparison")
+    plt.xlim(0, 1)
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(output_dir, "perceptron_hyperparameter_comparison.png"),
+        dpi=300
+    )
+    plt.close()
+
+    # Figure 3: Training and validation loss of the best MLP
+    best_mlp_name = mlp_results["best_model_name"]
+    history = mlp_results["histories"][best_mlp_name]
+
+    epochs = range(1, len(history["loss"]) + 1)
+
+    plt.figure(figsize=(8, 5))
+    plt.plot(epochs, history["loss"], label="Training loss")
+    plt.plot(epochs, history["val_loss"], label="Validation loss")
+
+    plt.xlabel("Epoch")
+    plt.ylabel("Binary cross-entropy loss")
+    plt.title(f"Training and Validation Loss: {best_mlp_name}")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(output_dir, "best_mlp_loss_curve.png"),
+        dpi=300
+    )
+    plt.close()
+
+    # Figure 4: Comparison of the best MLP and Perceptron
+    comparison.set_index("Model").plot(
+        kind="bar",
+        figsize=(10, 6),
+        rot=0
+    )
+
+    plt.ylabel("Validation score")
+    plt.xlabel("Model")
+    plt.title("Best MLP vs Best Perceptron")
+    plt.ylim(0, 1)
+    plt.legend(loc="lower right")
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(output_dir, "mlp_vs_perceptron.png"),
+        dpi=300
+    )
+    plt.close()
+
+    # Figure 5: Validation confusion matrices
+    best_perceptron_name = perceptron_results["best_model_name"]
+
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5))
+
+    ConfusionMatrixDisplay.from_predictions(
+        data["y_val"],
+        mlp_results["predictions"][best_mlp_name],
+        labels=[0, 1],
+        display_labels=["No Purchase", "Purchase"],
+        cmap="Blues",
+        colorbar=False,
+        ax=axes[0]
+    )
+
+    axes[0].set_title("Best MLP")
+
+    ConfusionMatrixDisplay.from_predictions(
+        data["y_val"],
+        perceptron_results["predictions"][best_perceptron_name],
+        labels=[0, 1],
+        display_labels=["No Purchase", "Purchase"],
+        cmap="Oranges",
+        colorbar=False,
+        ax=axes[1]
+    )
+
+    axes[1].set_title("Best Perceptron")
+
+    fig.suptitle("Validation Confusion Matrices")
+    fig.tight_layout()
+
+    fig.savefig(
+        os.path.join(output_dir, "neural_models_confusion_matrices.png"),
+        dpi=300
+    )
+    plt.close(fig)
+
+    print(f"\nResults and figures saved to '{output_dir}/'.")
+
+    return comparison
+
+def run_neural_models(
+    filepath="data/online_shoppers_intention.csv",
+    random_state=RANDOM_STATE,
+    data=None
+):
+    """Run both neural model families and export their results."""
+
+    # Prepare the dataset once for both model families
+    if data is None:
+        data = prepare_data(filepath, random_state)
+
+    mlp_results = train_neural_network(
+        filepath=filepath,
+        random_state=random_state,
+        data=data
+    )
+
+    perceptron_results = train_perceptron(
+        filepath=filepath,
+        random_state=random_state,
+        data=data
+    )
+
+    comparison = export_results(
+        mlp_results,
+        perceptron_results,
+        data
+    )
+
+    return {
+        "mlp": mlp_results,
+        "perceptron": perceptron_results,
+        "comparison": comparison
+    }
+
 if __name__ == "__main__":
-    train_perceptron()
+    run_neural_models()
