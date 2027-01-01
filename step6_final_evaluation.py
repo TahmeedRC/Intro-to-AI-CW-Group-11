@@ -1,6 +1,6 @@
 '''IN3062 - Introduction to AI | Group 11
 
-Contributors: Dhruv Singh, Tahmeed Chowdhury
+Contributors: Dhruv Singh, Tahmeed Chowdhury, Mayan Kanji
 
 This file tests how reliable our machine learning models are
 when using different training data, random seeds and noisy inputs.
@@ -149,7 +149,8 @@ def score_model(name, model, X_val, y_val, scaler):
 def run_final_evaluation(filepath="data/online_shoppers_intention.csv",
                          output_dir="figures", random_state=RANDOM_STATE):
 
-    """Run robustness checks without evaluating the final test set."""
+    """Run robustness checks and evaluate final models on the holdout test set."""
+
 
     os.makedirs(output_dir, exist_ok=True)
 
@@ -311,12 +312,37 @@ def run_final_evaluation(filepath="data/online_shoppers_intention.csv",
     print(f"\nSaved full results to {results_path}")
     print(f"Saved seed summary to {summary_path}")
     print(f"Total robustness evaluations: {len(results)}")
-    print("Final holdout test set was NOT evaluated.")
+    
+    # CHECK 4: Final holdout test evaluation 
+    # Reuses 'models' and 'scaler' trained on 100% of X_train with random_state
+    print("\n" + "=" * 60)
+    print("FINAL HOLDOUT TEST SET EVALUATION")
+    print("=" * 60)
+
+    X_test = data["X_test_raw"]
+    y_test = data["y_test"]
+
+    test_rows = []
+    for name, model in models.items():
+        test_result = score_model(name, model, X_test, y_test, scaler)
+        test_rows.append(test_result)
+
+    test_results_df = pd.DataFrame(test_rows).sort_values(
+        by="F1", ascending=False
+    ).reset_index(drop=True)
+
+    test_path = os.path.join(output_dir, "final_test_results.csv")
+    test_results_df.to_csv(test_path, index=False)
+
+    print(test_results_df.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+    print(f"Saved final holdout test results to {test_path}")
 
     # Return the data for later plots and report writing.
-    return {"results": results, "seed_summary": summary}
-
+    return {
+        "results": results,
+        "seed_summary": summary,
+        "test_results": test_results_df,
+    }
 
 if __name__ == "__main__":
     run_final_evaluation()
-
