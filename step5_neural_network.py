@@ -3,6 +3,7 @@ import pandas as pd
 import tensorflow as tf
 import os
 import matplotlib.pyplot as plt 
+import joblib 
 
 from sklearn.metrics import ConfusionMatrixDisplay
 
@@ -510,6 +511,72 @@ def export_results(mlp_results, perceptron_results, data,
 
     return comparison
 
+def save_models(mlp_results, perceptron_results, data,
+                random_state=RANDOM_STATE, output_dir="models"):
+    """Save the best trained models and preprocessing information."""
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Retrieve the best models
+    best_mlp = mlp_results["best_model"]
+    best_perceptron = perceptron_results["best_model"]
+
+    # Define file paths
+    mlp_path = os.path.join(output_dir, "best_mlp.keras")
+    perceptron_path = os.path.join(
+        output_dir, "best_perceptron.joblib"
+    )
+
+    # Save the trained models
+    best_mlp.save(mlp_path)
+    joblib.dump(best_perceptron, perceptron_path)
+
+    # Save preprocessing information for consisten future evaluation
+    joblib.dump(
+        {
+            "scaler": data["scaler"],
+            "feature_names": data["feature_names"],
+            "random_state": random_state,
+            "mlp_threshold": 0.5,
+            "mlp_name": mlp_results["best_model_name"],
+            "perceptron_name": perceptron_results["best_model_name"]
+        },
+        os.path.join(output_dir, "neural_preprocessing.joblib")
+    )
+
+    print("\n" + "=" * 60)
+    print("SAVED NEURAL MODELS")
+
+    # Reload both models to verify that saving was successful
+    loaded_mlp = keras.models.load_model(
+        mlp_path, compile=False
+    )
+    loaded_perceptron = joblib.load(perceptron_path)
+
+    # Confirm that the saved models reproduce validation predictions
+    mlp_predictions = (
+        loaded_mlp.predict(data["X_val"], verbose=0).ravel() >= 0.5
+    ).astype(int)
+
+    perceptron_predictions = loaded_perceptron.predict(
+        data["X_val"]
+    )
+
+    np.testing.assert_array_equal(
+        mlp_predictions,
+        mlp_results["predictions"][mlp_results["best_model_name"]]
+    )
+
+    np.testing.assert_array_equal(
+        perceptron_predictions,
+        perceptron_results["predictions"][
+            perceptron_results["best_model_name"]
+        ]
+    )
+
+    print("Model saving and loading verified successfully.")
+    
+
 def run_neural_models(
     filepath="data/online_shoppers_intention.csv",
     random_state=RANDOM_STATE,
@@ -537,6 +604,14 @@ def run_neural_models(
         mlp_results,
         perceptron_results,
         data
+    )
+
+    # Save the winning trained models
+    save_models(
+        mlp_results,
+        perceptron_results,
+        data,
+        random_state=random_state
     )
 
     return {
