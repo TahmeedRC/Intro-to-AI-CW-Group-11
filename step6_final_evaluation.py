@@ -11,15 +11,25 @@ import os
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import Perceptron
+from sklearn.utils.class_weight import compute_class_weight
+from tensorflow import keras
 
 from step2_preprocessing import prepare_data, evaluate_model, RANDOM_STATE
 
+from step5_neural_network import build_mlp
 
 # Configurations selected from Step 4 validation experiments.
 # Keep them fixed during robustness checks: do not retune on each validation set.
-def create_models(seed):
+def create_models(seed, input_dim):
+    """Create models using the selected hyperparameters."""
+
+    keras.backend.clear_session()
+    keras.utils.set_random_seed(seed)
+
     return {
         "Decision Tree (depth 5)": DecisionTreeClassifier(
             max_depth=5, random_state=seed
@@ -28,44 +38,188 @@ def create_models(seed):
             n_estimators=100, max_depth=10,
             class_weight="balanced", random_state=seed, n_jobs=-1
         ),
+        "MLP (Larger)": build_mlp(
+            input_dim=input_dim,
+            hidden_layers=(128, 64),
+            dropout_rate=0.0,
+            learning_rate=0.001
+        ),
+        "Perceptron (L2)": Perceptron(
+            max_iter=40,
+            tol=0.001,
+            eta0=1,
+            class_weight="balanced",
+            penalty="l2",
+            alpha=0.0001,
+            random_state=seed
+        )
     }
 
+def train_models(X_train, y_train, X_val, y_val, seed):
+    """Train all four models using the appropriate preprocessing."""
 
-def score_model(name, model, X_val, y_val):
-    """Evaluate one trained model using the group's shared metrics."""
-    predictions = model.predict(X_val)
-    probabilities = model.predict_proba(X_val)[:, 1]
-    return evaluate_model(name, y_val, predictions, probabilities,
-                          print_report=False)
+    # Fit scaling on the current training data only
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_val_scaled = scaler.transform(X_val)
+
+    models = create_models(seed, X_train.shape[1])
+
+    # Calculate balanced class weights
+    classes = np.unique(y_train)
+
+    weights = compute_class_weight(
+        class_weight="balanced",
+        classes=classes,
+        y=y_train
+    )
+
+    class_weights = {
+        int(label): float(weight)
+        for label, weight in zip(classes, weights)
+    }
+
+    for name, model in models.items():
+
+        if name == "MLP (Larger)":
+            early_stopping = keras.callbacks.EarlyStopping(
+                monitor="val_loss",
+                min_delta=0.001,
+                patience=5,
+                restore_best_weights=True
+            )
+
+            model.fit(
+                X_train_scaled,
+                y_train,
+                validation_data=(X_val_scaled, y_val),
+                epochs=20,
+                batch_size=32,
+                callbacks=[early_stopping],
+                class_weight=class_weights,
+                verbose=0
+            )
+
+        elif name == "Perceptron (L2)":
+
+            model.fit(X_train_scaled, y_train)
+
+        else:
+
+            # Tree-based models use unscaled features
+            model.fit(X_train, y_train)
+
+    return models, scaler
+
+
+def score_model(name, model, X_val, y_val, scaler):
+    """Evaluate models using the group's shared metrics."""
+
+    if isinstance(model, keras.Model):
+
+        X_scaled = scaler.transform(X_val)
+
+        probabilities = model.predict(
+            X_scaled, verbose=0
+        ).ravel()
+
+        predictions = (probabilities >= 0.5).astype(int)
+
+    elif isinstance(model, Perceptron):
+
+        X_scaled = scaler.transform(X_val)
+
+        predictions = model.predict(X_scaled)
+        probabilities = model.decision_function(X_scaled)
+
+    else:
+
+        predictions = model.predict(X_val)
+        probabilities = model.predict_proba(X_val)[:, 1]
+
+    return evaluate_model(
+        name,
+        y_val,
+        predictions,
+        probabilities,
+        print_report=False
+    )
 
 
 def run_final_evaluation(filepath="data/online_shoppers_intention.csv",
                          output_dir="figures", random_state=RANDOM_STATE):
-    """Run Step 7 checks and save CSV tables for the group report.
 
-    Despite the filename, the final holdout TEST evaluation belongs to Step 8.
-    """
+    """Run robustness checks without evaluating the final test set."""
+
     os.makedirs(output_dir, exist_ok=True)
+
     rows = []
 
-    # CHECK 1: Repeat training with three different stratified splits.
-    # The same model configurations are used for every seed.
-    print("\n1. CHECKING DIFFERENT RANDOM SEEDS")
-    for seed in [random_state, 21, 123]:
-        data = prepare_data(filepath, random_state=seed)
-        for name, model in create_models(seed).items():
-            model.fit(data["X_train_raw"], data["y_train"])
-            result = score_model(name, model, data["X_val_raw"], data["y_val"])
-            rows.append({"Check": "Different seeds", "Setting": str(seed), **result})
-            print(f"Seed {seed} | {name} | F1: {result['F1']:.4f}")
-
-    # Use the original split for the remaining two checks, so that only
-    # the amount of training data or the validation noise changes.
-    data = prepare_data(filepath, random_state=random_state)
+    data = prepare_data(filepath, random_state)
     X_train = data["X_train_raw"]
     X_val = data["X_val_raw"]
     y_train = data["y_train"]
     y_val = data["y_val"]
+
+    # Combine only training and validation data for alternative splits.
+    # This keeps the original holdout test set seperate.
+    X_dev = np.vstack((X_train, X_val))
+    y_dev = np.concatenate((y_train, y_val))
+
+    # CHECK 1: Different random seeds
+    print("\n1. CHECKING DIFFERENT RANDOM SEEDS")
+    for seed in [random_state, 21, 123]:
+
+        if seed == random_state:
+
+            X_seed_train = X_train
+            X_seed_val = X_val
+            y_seed_train = y_train
+            y_seed_val = y_val
+
+        else:
+
+            (
+                X_seed_train,
+                X_seed_val,
+                y_seed_train,
+                y_seed_val
+            ) = train_test_split(
+                X_dev,
+                y_dev,
+                test_size=len(y_val),
+                stratify=y_dev,
+                random_state=seed
+            )
+
+        models, scaler = train_models(
+            X_seed_train,
+            y_seed_train,
+            X_seed_val,
+            y_seed_val,
+            seed
+        )
+
+        for name, model in models.items():
+
+            result = score_model(
+                name,
+                model,
+                X_seed_val,
+                y_seed_val,
+                scaler
+            )
+
+            rows.append({
+                "Check": "Different seeds",
+                "Setting": str(seed),
+                **result
+            })
+
+            print(
+                f"Seed {seed} | {name} | "
+                f"F1: {result['F1']:.4f}"
+            )
 
     # CHECK 2: Train on 100%, 90%, and 80% of the training data.
     # Stratification preserves approximately the same purchase proportion.
@@ -79,11 +233,34 @@ def run_final_evaluation(filepath="data/online_shoppers_intention.csv",
                 stratify=y_train, random_state=random_state
             )
 
-        for name, model in create_models(random_state).items():
-            model.fit(X_subset, y_subset)
-            result = score_model(name, model, X_val, y_val)
-            rows.append({"Check": "Training size", "Setting": f"{fraction:.0%}", **result})
-            print(f"Training {fraction:.0%} | {name} | F1: {result['F1']:.4f}")
+        models,scaler = train_models(
+            X_subset,
+            y_subset,
+            X_val,
+            y_val,
+            random_state
+        )
+
+        for name, model in models.items():
+
+            result = score_model(
+                name,
+                model,
+                X_val,
+                y_val,
+                scaler
+            )
+
+            rows.append({
+                "Check": "Training size",
+                "Setting": f"{fraction:.0%}",
+                **result
+            })
+
+            print(
+                f"Training {fraction:.0%} | {name} | "
+                f"F1: {result['F1']:.4f}"
+            )
 
     # CHECK 3: Add small Gaussian noise to three continuous validation columns.
     # Noise is relative to the *training* standard deviation of each feature.
@@ -93,9 +270,13 @@ def run_final_evaluation(filepath="data/online_shoppers_intention.csv",
     feature_indices = [data["feature_names"].index(col) for col in noisy_features]
     feature_stds = X_train[:, feature_indices].std(axis=0)
     rng = np.random.default_rng(random_state)
-    trained_models = create_models(random_state)
-    for model in trained_models.values():
-        model.fit(X_train, y_train)
+    models, scaler = train_models(
+        X_train,
+        y_train,
+        X_val,
+        y_val,
+        random_state
+    )
 
     for noise_level in [0.0, 0.02, 0.05]:
         X_noisy = X_val.copy()
@@ -108,8 +289,8 @@ def run_final_evaluation(filepath="data/online_shoppers_intention.csv",
                 0, X_noisy[:, feature_indices] + noise
             )
 
-        for name, model in trained_models.items():
-            result = score_model(name, model, X_noisy, y_val)
+        for name, model in models.items():
+            result = score_model(name, model, X_noisy, y_val, scaler)
             rows.append({"Check": "Validation noise", "Setting": f"{noise_level:.0%}", **result})
             print(f"Noise {noise_level:.0%} | {name} | F1: {result['F1']:.4f}")
 
@@ -129,6 +310,7 @@ def run_final_evaluation(filepath="data/online_shoppers_intention.csv",
     print(summary.to_string())
     print(f"\nSaved full results to {results_path}")
     print(f"Saved seed summary to {summary_path}")
+    print(f"Total robustness evaluations: {len(results)}")
     print("Final holdout test set was NOT evaluated.")
 
     # Return the data for later plots and report writing.
